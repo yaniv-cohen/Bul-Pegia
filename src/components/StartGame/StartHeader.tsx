@@ -1,5 +1,5 @@
 import { Button, useToast } from "@chakra-ui/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MainCard } from "../utils/MainCard";
 import { StartGameOptions } from "./Options/StartGameOptions";
 import { GameController } from "../../hooks/useGame";
@@ -39,10 +39,30 @@ const HowToPlay = ({ onBack }: { onBack: () => void }) => (
   </div>
 );
 
+// The server sleeps when idle (Render free tier), so the first request can take ~30-60s.
+// Start with a plain message, then explain the delay and keep alternating so the UI feels alive.
+const LOADING_MESSAGES = ["מתחבר לשרת...", "מעיר את השרת...", "בפעם הראשונה זה יכול לקחת עד דקה"];
+const LOADING_MESSAGE_INTERVAL_MS = 3000;
+
+const useLoadingMessage = (loading: boolean) => {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!loading) {
+      setStep(0);
+      return;
+    }
+    const id = setInterval(() => setStep((s) => s + 1), LOADING_MESSAGE_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [loading]);
+  // After the first message, cycle between the remaining ones.
+  return step === 0 ? LOADING_MESSAGES[0] : LOADING_MESSAGES[1 + ((step - 1) % (LOADING_MESSAGES.length - 1))];
+};
+
 export const StartHeader = ({ controller }: { controller: GameController }) => {
   const [loading, setLoading] = useState(false);
   const [howToPlay, setHowToPlay] = useState(false);
   const toast = useToast();
+  const loadingText = useLoadingMessage(loading);
 
   const startGame = async () => {
     setLoading(true);
@@ -79,7 +99,7 @@ export const StartHeader = ({ controller }: { controller: GameController }) => {
               width="100%"
               onClick={startGame}
               isLoading={loading}
-              loadingText="מתחבר לשרת..."
+              loadingText={loadingText}
               isDisabled={!controller.settingsValid}
             >
               {"התחל!"}
